@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISOBUS VT Object Pool Editor</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">VT</span><input id="projectName" class="project-name" spellcheck="false" title="Project name (used for file names)"></div>
+  <div class="tb-group">
+    <button id="btnNew" title="New pool">New</button>
+    <button id="btnOpen" title="Open a project (.json) or object pool (.iop)">Open…</button>
+    <button id="btnSave" title="Save the project as JSON (keeps names and preview settings)">Save</button>
+    <button id="btnExport" class="primary" title="Export the binary object pool for the VT">Export .iop</button>
+    <button id="btnHeader" title="Export a C header with #defines for every object ID">Export .h</button>
+  </div>
+  <div class="tb-group">
+    <button id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
+    <button id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
+  </div>
+  <div class="tb-group">
+    <label class="inline" title="Target VT version. Object types and options newer than this are hidden or flagged.">VT version
+      <select id="vtVersion">
+        <option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option>
+      </select>
+    </label>
+    <button id="btnSettings" title="Preview screen size and soft key layout">Screen…</button>
+  </div>
+  <div class="spacer"></div>
+  <button id="btnIssues" class="issues-btn" title="Show validation results">Checking…</button>
+  <button id="btnHelp" title="Help">?</button>
+  <input type="file" id="fileOpen" accept=".json,.iop,.bin" hidden>
+</header>
+
+<main class="layout">
+  <aside class="pane left">
+    <div class="pane-head">
+      <input id="treeSearch" type="search" placeholder="Search objects…">
+      <button id="btnAdd" class="primary" title="Add a new object">＋ Add</button>
+    </div>
+    <div id="tree" class="tree" tabindex="0"></div>
+  </aside>
+
+  <section class="pane center">
+    <div class="canvas-toolbar">
+      <label class="inline">Showing <select id="viewSelect"></select></label>
+      <span class="sep"></span>
+      <button id="zoomOut" title="Zoom out">−</button>
+      <span id="zoomLabel" class="zoom-label">100%</span>
+      <button id="zoomIn" title="Zoom in">＋</button>
+      <button id="zoomFit" title="Fit to window">Fit</button>
+      <span class="sep"></span>
+      <label class="inline" title="Show grid"><input type="checkbox" id="showGrid" checked> Grid</label>
+      <label class="inline" title="Snap when dragging">Snap <select id="snapSize"><option value="1">off</option><option value="2">2</option><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select></label>
+      <label class="inline" title="Show hidden containers, input outlines and empty placeholders"><input type="checkbox" id="showHelpers" checked> Helpers</label>
+      <span id="skPager" class="inline"></span>
+      <div class="spacer"></div>
+      <span id="cursorPos" class="muted mono"></span>
+    </div>
+    <div id="canvasWrap" class="canvas-wrap">
+      <canvas id="canvas"></canvas>
+      <div id="emptyHint" class="empty-hint" hidden></div>
+    </div>
+    <div id="issuesPanel" class="issues-panel" hidden>
+      <div class="issues-head"><strong>Validation</strong><span class="spacer"></span><button id="issuesClose">×</button></div>
+      <ul id="issuesList"></ul>
+    </div>
+  </section>
+
+  <aside class="pane right">
+    <div id="props" class="props"></div>
+  </aside>
+</main>
+
+<div id="addMenu" class="popover" hidden></div>
+<div id="colourPop" class="popover colour-pop" hidden></div>
+
+<dialog id="settingsDlg">
+  <form method="dialog">
+    <h2>Screen preview</h2>
+    <p class="muted">These settings only affect the preview and layout checks; they are not part of the object pool. Use the sizes of the smallest VT you target.</p>
+    <div class="form-grid">
+      <label>Data mask width <input type="number" name="maskWidth" min="60" max="2000"></label>
+      <label>Data mask height <input type="number" name="maskHeight" min="60" max="2000"></label>
+      <label>Soft key width <input type="number" name="softKeyWidth" min="20" max="400"></label>
+      <label>Soft key height <input type="number" name="softKeyHeight" min="20" max="400"></label>
+      <label>Soft keys per page <input type="number" name="softKeyCount" min="1" max="64"></label>
+      <label>Soft key columns <input type="number" name="softKeyColumns" min="1" max="4"></label>
+    </div>
+    <div class="presets">Presets:
+      <button type="button" data-preset="200,200,60,60,6,1">200²</button>
+      <button type="button" data-preset="480,480,80,80,6,1">480²</button>
+      <button type="button" data-preset="480,480,60,60,10,2">480² ×2 cols</button>
+      <button type="button" data-preset="600,600,100,100,6,1">600²</button>
+      <button type="button" data-preset="800,800,100,100,8,1">800²</button>
+    </div>
+    <menu><button value="cancel">Cancel</button><button value="ok" class="primary">Apply</button></menu>
+  </form>
+</dialog>
+
+<dialog id="pictureDlg">
+  <form method="dialog">
+    <h2>Import image</h2>
+    <input type="file" id="picFile" accept="image/*">
+    <div class="pic-row">
+      <div class="pic-preview"><canvas id="picPreview"></canvas></div>
+      <div class="form-grid one">
+        <label>Width <input type="number" id="picW" min="1" max="4000"></label>
+        <label>Height <input type="number" id="picH" min="1" max="4000"></label>
+        <label>Colours
+          <select id="picFormat"><option value="2">256 colours (8 bit)</option><option value="1">16 colours (4 bit)</option><option value="0">Monochrome (1 bit)</option></select>
+        </label>
+        <label><span><input type="checkbox" id="picDither"> Dither</span></label>
+        <label>Compression <select id="picRle"><option value="auto">Automatic (smallest)</option><option value="1">Run-length encoded</option><option value="0">None</option></select></label>
+        <label>Transparent pixels become colour <input type="number" id="picTrans" min="0" max="255" value="1"></label>
+        <p id="picInfo" class="muted"></p>
+      </div>
+    </div>
+    <menu><button value="cancel">Cancel</button><button value="ok" class="primary" id="picOk">Import</button></menu>
+  </form>
+</dialog>
+
+<dialog id="helpDlg">
+  <form method="dialog">
+    <h2>Quick guide</h2>
+    <ol class="help">
+      <li><b>Pick the VT version</b> you target (top bar). Object types and options newer than that version are hidden from the Add menu and flagged by validation.</li>
+      <li><b>Add objects</b> with <b>＋ Add</b>. Visual objects go into the mask, container, key or button you have selected (or the mask you are looking at). Text and shapes get font/line/fill attributes automatically.</li>
+      <li><b>Lay out</b> by dragging objects on the canvas. Drag the corner handle to resize. Arrow keys nudge 1 px (Shift: 10 px). Drag objects from the tree onto the canvas to place an existing object in another parent.</li>
+      <li><b>Edit every attribute</b> in the panel on the right: colours, fonts, options bits, justification, references, child positions, event macros and macro commands.</li>
+      <li><b>Check</b> the validation badge (top right) for errors such as missing references or objects that do not fit their parent.</li>
+      <li><b>Export .iop</b> to get the binary object pool that your ECU uploads to the VT. <b>Export .h</b> gives matching object ID defines. <b>Save</b> keeps the editable project (names, preview settings) as JSON.</li>
+    </ol>
+    <h3>Keyboard</h3>
+    <p class="mono small">Ctrl+Z / Ctrl+Y undo/redo · Delete remove · Ctrl+D duplicate · Ctrl+C / Ctrl+V copy/paste · Arrows nudge · Ctrl+wheel zoom</p>
+    <p class="muted small">Your work is saved automatically in this browser. The preview approximates VT rendering; real terminals differ in fonts and details.</p>
+    <menu><button value="ok" class="primary">Got it</button></menu>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

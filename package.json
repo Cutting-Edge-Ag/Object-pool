@@ -1,0 +1,11 @@
+{
+  "name": "isobus-vt-object-pool-editor",
+  "version": "1.0.0",
+  "description": "Web based ISO 11783-6 (ISOBUS) Virtual Terminal object pool editor",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 8080"
+  }
+}
